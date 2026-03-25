@@ -3,9 +3,8 @@
 #include <stdio.h>
 
 #define WINDOW_TITLE "Raycaster"
-#define SCALE_FACTOR 6
-#define WINDOW_WIDTH 160 * SCALE_FACTOR
-#define WINDOW_HEIGHT 144 * SCALE_FACTOR
+#define WINDOW_WIDTH  1280
+#define WINDOW_HEIGHT 720
 #define APP_VERSION "0.1"
 
 enum AppState {
@@ -13,16 +12,37 @@ enum AppState {
 	APP_QUIT,
 };
 
+struct KeyState {
+	bool up;
+	bool down;
+	bool left;
+	bool right;
+};
+
+struct Player {
+	float pos_x;
+	float pos_y;
+	float radius;
+	float angle;
+};
+
 struct RaycasterApp {
 	SDL_Window   *window;
 	SDL_Renderer *renderer;
 	SDL_Texture  *screen_texture;
-	SDL_Event    event;
+	SDL_Event     event;
 	enum AppState state;
+	struct Player player;
+	struct KeyState keys;
 };
 
 bool app_setup(struct RaycasterApp *app) {
 	app->state = APP_RUNNING;
+	app->player.pos_x  = 0.5;
+	app->player.pos_y  = 0.5;
+	app->player.radius = 10;
+	app->player.angle  = 0;
+
 	SDL_SetAppMetadata(WINDOW_TITLE, APP_VERSION, NULL);
 
 	if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -50,7 +70,7 @@ bool app_setup(struct RaycasterApp *app) {
 	app->screen_texture = SDL_CreateTexture(app->renderer,
 						SDL_PIXELFORMAT_RGBA8888,
 						SDL_TEXTUREACCESS_STREAMING,
-						160, 144);
+						WINDOW_WIDTH, WINDOW_HEIGHT);
 	SDL_SetTextureScaleMode(app->screen_texture, SDL_SCALEMODE_NEAREST);
 
 	if (!app->screen_texture) {
@@ -70,20 +90,57 @@ void app_cleanup(struct RaycasterApp *app) {
 	SDL_Quit();
 }
 
+void app_render_player(struct RaycasterApp *app) {
+	struct Player p = app->player;
+	int pos_x = p.pos_x * WINDOW_WIDTH - (p.radius / 2.0);
+	int pos_y = p.pos_y * WINDOW_HEIGHT - (p.radius / 2.0);
+        SDL_FRect rect = { pos_x, pos_y, p.radius, p.radius };
+        SDL_SetRenderDrawColor(app->renderer, 255, 0, 0, 255);
+        SDL_RenderFillRect(app->renderer, &rect);
+}
+
+void app_render(struct RaycasterApp *app) {
+	SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
+	SDL_RenderClear(app->renderer);
+	app_render_player(app);
+	SDL_RenderPresent(app->renderer);
+}
+
+void app_update(struct RaycasterApp *app) {
+	float speed_x = 5.0 / WINDOW_WIDTH;
+	float speed_y = 5.0 / WINDOW_HEIGHT;
+	if (app->keys.up)    app->player.pos_y -= speed_y;
+	if (app->keys.down)  app->player.pos_y += speed_y;
+	if (app->keys.left)  app->player.pos_x -= speed_x;
+	if (app->keys.right) app->player.pos_x += speed_x;
+}
+
 void handle_keypress(struct RaycasterApp *app, SDL_Scancode scancode, bool is_pressed) {
 	switch (scancode) {
 
-	case SDL_SCANCODE_Q: app->state = APP_QUIT; break;
+	case SDL_SCANCODE_Q:
+		app->state = APP_QUIT;
+		break;
 
-	case SDL_SCANCODE_W: break;
-	case SDL_SCANCODE_A: break;
-	case SDL_SCANCODE_S: break;
-	case SDL_SCANCODE_D: break;
+	case SDL_SCANCODE_W:
+	case SDL_SCANCODE_UP:
+		app->keys.up = is_pressed;
+		break;
 
-	case SDL_SCANCODE_UP:    break;
-	case SDL_SCANCODE_LEFT:  break;
-	case SDL_SCANCODE_RIGHT: break;
-	case SDL_SCANCODE_DOWN:  break;
+	case SDL_SCANCODE_A:
+	case SDL_SCANCODE_LEFT:
+		app->keys.left = is_pressed;
+		break;
+
+	case SDL_SCANCODE_S:
+	case SDL_SCANCODE_DOWN:
+		app->keys.down = is_pressed;
+		break;
+
+	case SDL_SCANCODE_D:
+	case SDL_SCANCODE_RIGHT:
+		app->keys.right = is_pressed;
+		break;
 
 	default: return;
 	}
@@ -114,9 +171,8 @@ int main(int argc, char *argv[]) {
 
 	while (app.state != APP_QUIT) {
 		handle_events(&app);
-		SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 255);
-		SDL_RenderClear(app.renderer);
-		SDL_RenderPresent(app.renderer);
+		app_update(&app);
+		app_render(&app);
 	}
 
 	app_cleanup(&app);
