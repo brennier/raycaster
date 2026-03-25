@@ -6,6 +6,7 @@
 #define WINDOW_WIDTH  1280
 #define WINDOW_HEIGHT 720
 #define APP_VERSION "0.1"
+#define MAX_WALLS 10
 
 enum AppState {
 	APP_RUNNING,
@@ -26,6 +27,13 @@ struct Player {
 	float angle;
 };
 
+struct Wall {
+	float x1;
+	float y1;
+	float x2;
+	float y2;
+};
+
 struct RaycasterApp {
 	SDL_Window   *window;
 	SDL_Renderer *renderer;
@@ -34,7 +42,22 @@ struct RaycasterApp {
 	enum AppState state;
 	struct Player player;
 	struct KeyState keys;
+	struct Wall   walls[10];
+	int wall_num;
 };
+
+void app_add_wall(struct RaycasterApp *app, float x1, float y1, float x2, float y2) {
+	if (app->wall_num >= MAX_WALLS) {
+		printf("Can't add any more walls!\n");
+		return;
+	}
+
+	app->walls[app->wall_num].x1 = x1;
+	app->walls[app->wall_num].y1 = y1;
+	app->walls[app->wall_num].x2 = x2;
+	app->walls[app->wall_num].y2 = y2;
+	app->wall_num++;
+}
 
 bool app_setup(struct RaycasterApp *app) {
 	app->state = APP_RUNNING;
@@ -42,6 +65,13 @@ bool app_setup(struct RaycasterApp *app) {
 	app->player.pos_y  = 0.5;
 	app->player.radius = 10;
 	app->player.angle  = 0;
+	app->wall_num = 0;
+
+	app_add_wall(app, 0.1, 0.1, 0.1, 0.8);
+	app_add_wall(app, 0.1, 0.8, 0.9, 0.9);
+	app_add_wall(app, 0.9, 0.9, 0.8, 0.8);
+	app_add_wall(app, 0.8, 0.8, 0.8, 0.1);
+	app_add_wall(app, 0.8, 0.1, 0.1, 0.1);
 
 	SDL_SetAppMetadata(WINDOW_TITLE, APP_VERSION, NULL);
 
@@ -99,10 +129,23 @@ void app_render_player(struct RaycasterApp *app) {
         SDL_RenderFillRect(app->renderer, &rect);
 }
 
+void app_render_walls(struct RaycasterApp *app) {
+	for (int i = 0; i < app->wall_num; i++) {
+		SDL_RenderLine(
+			app->renderer,
+			app->walls[i].x1 * WINDOW_WIDTH,
+			app->walls[i].y1 * WINDOW_HEIGHT,
+			app->walls[i].x2 * WINDOW_WIDTH,
+			app->walls[i].y2 * WINDOW_HEIGHT
+			);
+	}
+}
+
 void app_render(struct RaycasterApp *app) {
 	SDL_SetRenderDrawColor(app->renderer, 0, 0, 0, 255);
 	SDL_RenderClear(app->renderer);
 	app_render_player(app);
+	app_render_walls(app);
 	SDL_RenderPresent(app->renderer);
 }
 
